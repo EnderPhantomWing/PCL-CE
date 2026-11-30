@@ -24,6 +24,12 @@ public sealed record RegionAssessment(RegionClassification Classification, strin
 
 public static class RegionPolicy
 {
+    /// <summary>
+    /// 地区限制总开关的环境变量名。
+    /// 值为 <c>true</c>（忽略大小写）时启用限制；不存在或其他值时不启用。
+    /// </summary>
+    public const string RestrictionSwitchVariable = "PCL_ENABLE_REGION_RESTRICTION";
+
     private static readonly HashSet<string> _ChinaTimeZones =
     [
         with(StringComparer.OrdinalIgnoreCase),
@@ -35,6 +41,10 @@ public static class RegionPolicy
     public static RegionAssessment Evaluate(RegionSignals signals)
     {
         ArgumentNullException.ThrowIfNull(signals);
+
+        // 总开关未打开：不启用限制。
+        if (!_IsRestrictionEnabled())
+            return new RegionAssessment(RegionClassification.Other, "restriction-disabled");
 
         // 仅在“时区为中国大陆”且“设备地区为中国大陆”时启用限制。
         // 设备地区取系统“国家或地区”设置，而不是 OOBE 时写入的设备安装地区。
@@ -59,6 +69,12 @@ public static class RegionPolicy
     public static RegionSignals ReadWindowsSignals()
     {
         return ApplicationRuntime.Current.Platform.Region.ReadSignals();
+    }
+
+    private static bool _IsRestrictionEnabled()
+    {
+        var value = Environment.GetEnvironmentVariable(RestrictionSwitchVariable);
+        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool _IsChinaGeoName(string? name)
